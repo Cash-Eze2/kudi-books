@@ -54,3 +54,10 @@ belong to this project, so change one only when the user asks for a different
 standard. Only Oxlint loads `tools/oxlint/`, `@cloudflare/oxlint-config`,
 `@oxlint/plugins` and `oxlint-tsgolint`, so keep them even when a tool reports
 them unused.
+
+## Architecture
+- Countries, currencies and mobile-money networks live in `src/lib/countries.ts`; add a market by adding an entry. Why: expansion must be a setting, not a rebuild.
+- Each business row stores its own `country_code` and `currency`; invoices copy the currency at creation. Why: one user can keep several books in different markets.
+- Data access is browser Supabase client under RLS via `owns_business()`; signed-in pages live under `src/routes/_authenticated/`. Why: simple CRUD, RLS is the security boundary.
+- Money math (`src/lib/money.ts`) is pure and unit-tested. Why: profit figures must be right.
+- Invoice PDFs are built client-side with jsPDF (dynamic import), amounts printed with the currency code. Why: built-in PDF fonts lack the cedi sign.
