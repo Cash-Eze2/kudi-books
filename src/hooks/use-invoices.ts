@@ -5,7 +5,8 @@ import type { Tables } from "@/integrations/supabase/types";
 
 export type Invoice = Tables<"invoices">;
 export type InvoiceItem = Tables<"invoice_items">;
-export type InvoiceWithItems = Invoice & { invoice_items: Array<InvoiceItem> };
+export type InvoicePayment = { id: string; amount: number; occurred_on: string; method: string; provider: string | null };
+export type InvoiceWithItems = Invoice & { invoice_items: Array<InvoiceItem>; transactions: Array<InvoicePayment> };
 
 export function useInvoices(businessId: string): UseQueryResult<Array<InvoiceWithItems>> {
   return useQuery({
@@ -13,7 +14,7 @@ export function useInvoices(businessId: string): UseQueryResult<Array<InvoiceWit
     queryFn: async (): Promise<Array<InvoiceWithItems>> => {
       const { data, error } = await supabase
         .from("invoices")
-        .select("*, invoice_items(*)")
+        .select("*, invoice_items(*), transactions(id, amount, occurred_on, method, provider)")
         .eq("business_id", businessId)
         .order("created_at", { ascending: false });
       if (error !== null) {
@@ -28,7 +29,7 @@ export function useInvoice(id: string): UseQueryResult<InvoiceWithItems | null> 
   return useQuery({
     queryKey: ["invoice", id],
     queryFn: async (): Promise<InvoiceWithItems | null> => {
-      const { data, error } = await supabase.from("invoices").select("*, invoice_items(*)").eq("id", id).maybeSingle();
+      const { data, error } = await supabase.from("invoices").select("*, invoice_items(*), transactions(id, amount, occurred_on, method, provider)").eq("id", id).maybeSingle();
       if (error !== null) {
         throw error;
       }

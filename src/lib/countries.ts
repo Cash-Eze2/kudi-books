@@ -9,6 +9,8 @@ export type Country = {
   locale: string;
   dialCode: string;
   mobileMoney: Array<MobileMoneyProvider>;
+  /** Sales taxes added on invoices, rates in percent. */
+  taxes: Array<{ name: string; rate: number }>;
 };
 
 export const COUNTRIES = {
@@ -23,6 +25,11 @@ export const COUNTRIES = {
       { id: "mtn", name: "MTN MoMo" },
       { id: "telecel", name: "Telecel Cash" },
       { id: "airteltigo", name: "AirtelTigo Money" },
+    ],
+    taxes: [
+      { name: "VAT", rate: 15 },
+      { name: "NHIL", rate: 2.5 },
+      { name: "GETFund", rate: 2.5 },
     ],
   },
 } satisfies Record<string, Country>;
@@ -52,4 +59,8 @@ export function toWhatsAppNumber(phone: string, dialCode: string): string {
     return dialCode + digits.slice(1);
   }
   return digits;
+}
+
+export function totalTaxRate(country: Country): number {
+  return country.taxes.reduce((s, t) => s + t.rate, 0);
 }

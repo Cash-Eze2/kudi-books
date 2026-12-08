@@ -14,6 +14,51 @@ export type Database = {
   }
   public: {
     Tables: {
+      bills: {
+        Row: {
+          amount: number
+          business_id: string
+          category: string
+          created_at: string
+          description: string | null
+          due_date: string | null
+          id: string
+          status: string
+          supplier: string
+        }
+        ComputedFields: never
+        Insert: {
+          amount: number
+          business_id: string
+          category?: string
+          created_at?: string
+          description?: string | null
+          due_date?: string | null
+          id?: string
+          status?: string
+          supplier: string
+        }
+        Update: {
+          amount?: number
+          business_id?: string
+          category?: string
+          created_at?: string
+          description?: string | null
+          due_date?: string | null
+          id?: string
+          status?: string
+          supplier?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "bills_business_id_fkey"
+            columns: ["business_id"]
+            isOneToOne: false
+            referencedRelation: "businesses"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       businesses: {
         Row: {
           address: string | null
@@ -48,12 +93,52 @@ export type Database = {
         }
         Relationships: []
       }
+      customers: {
+        Row: {
+          address: string | null
+          business_id: string
+          created_at: string
+          email: string | null
+          id: string
+          name: string
+          phone: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          address?: string | null
+          business_id: string
+          created_at?: string
+          email?: string | null
+          id?: string
+          name: string
+          phone?: string | null
+        }
+        Update: {
+          address?: string | null
+          business_id?: string
+          created_at?: string
+          email?: string | null
+          id?: string
+          name?: string
+          phone?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "customers_business_id_fkey"
+            columns: ["business_id"]
+            isOneToOne: false
+            referencedRelation: "businesses"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       invoice_items: {
         Row: {
           description: string
           id: string
           invoice_id: string
           position: number
+          product_id: string | null
           quantity: number
           unit_price: number
         }
@@ -63,6 +148,7 @@ export type Database = {
           id?: string
           invoice_id: string
           position?: number
+          product_id?: string | null
           quantity?: number
           unit_price: number
         }
@@ -71,6 +157,7 @@ export type Database = {
           id?: string
           invoice_id?: string
           position?: number
+          product_id?: string | null
           quantity?: number
           unit_price?: number
         }
@@ -82,6 +169,13 @@ export type Database = {
             referencedRelation: "invoices"
             referencedColumns: ["id"]
           },
+          {
+            foreignKeyName: "invoice_items_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "products"
+            referencedColumns: ["id"]
+          },
         ]
       }
       invoices: {
@@ -89,6 +183,7 @@ export type Database = {
           business_id: string
           created_at: string
           currency: string
+          customer_id: string | null
           customer_name: string
           customer_phone: string | null
           due_date: string | null
@@ -97,12 +192,14 @@ export type Database = {
           notes: string | null
           number: string
           status: string
+          tax_rate: number
         }
         ComputedFields: never
         Insert: {
           business_id: string
           created_at?: string
           currency?: string
+          customer_id?: string | null
           customer_name: string
           customer_phone?: string | null
           due_date?: string | null
@@ -111,11 +208,13 @@ export type Database = {
           notes?: string | null
           number: string
           status?: string
+          tax_rate?: number
         }
         Update: {
           business_id?: string
           created_at?: string
           currency?: string
+          customer_id?: string | null
           customer_name?: string
           customer_phone?: string | null
           due_date?: string | null
@@ -124,10 +223,54 @@ export type Database = {
           notes?: string | null
           number?: string
           status?: string
+          tax_rate?: number
         }
         Relationships: [
           {
             foreignKeyName: "invoices_business_id_fkey"
+            columns: ["business_id"]
+            isOneToOne: false
+            referencedRelation: "businesses"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "invoices_customer_id_fkey"
+            columns: ["customer_id"]
+            isOneToOne: false
+            referencedRelation: "customers"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      products: {
+        Row: {
+          business_id: string
+          created_at: string
+          id: string
+          name: string
+          price: number
+          stock: number | null
+        }
+        ComputedFields: never
+        Insert: {
+          business_id: string
+          created_at?: string
+          id?: string
+          name: string
+          price?: number
+          stock?: number | null
+        }
+        Update: {
+          business_id?: string
+          created_at?: string
+          id?: string
+          name?: string
+          price?: number
+          stock?: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "products_business_id_fkey"
             columns: ["business_id"]
             isOneToOne: false
             referencedRelation: "businesses"
@@ -138,11 +281,13 @@ export type Database = {
       transactions: {
         Row: {
           amount: number
+          bill_id: string | null
           business_id: string
           category: string
           created_at: string
           direction: string
           id: string
+          invoice_id: string | null
           method: string
           note: string | null
           occurred_on: string
@@ -151,11 +296,13 @@ export type Database = {
         ComputedFields: never
         Insert: {
           amount: number
+          bill_id?: string | null
           business_id: string
           category: string
           created_at?: string
           direction: string
           id?: string
+          invoice_id?: string | null
           method: string
           note?: string | null
           occurred_on?: string
@@ -163,11 +310,13 @@ export type Database = {
         }
         Update: {
           amount?: number
+          bill_id?: string | null
           business_id?: string
           category?: string
           created_at?: string
           direction?: string
           id?: string
+          invoice_id?: string | null
           method?: string
           note?: string | null
           occurred_on?: string
@@ -175,10 +324,24 @@ export type Database = {
         }
         Relationships: [
           {
+            foreignKeyName: "transactions_bill_id_fkey"
+            columns: ["bill_id"]
+            isOneToOne: false
+            referencedRelation: "bills"
+            referencedColumns: ["id"]
+          },
+          {
             foreignKeyName: "transactions_business_id_fkey"
             columns: ["business_id"]
             isOneToOne: false
             referencedRelation: "businesses"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "transactions_invoice_id_fkey"
+            columns: ["invoice_id"]
+            isOneToOne: false
+            referencedRelation: "invoices"
             referencedColumns: ["id"]
           },
         ]

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { invoiceTotal, monthSummary } from "@/lib/money";
+import { invoiceAmounts, invoiceTotal, monthSummary, paymentStatus, rangeReport } from "@/lib/money";
 import { toWhatsAppNumber } from "@/lib/countries";
 
 describe("monthSummary", () => {
@@ -25,5 +25,37 @@ describe("invoiceTotal", () => {
 describe("toWhatsAppNumber", () => {
   it("swaps the leading 0 for the Ghana code", () => {
     expect(toWhatsAppNumber("024 123 4567", "233")).toBe("233241234567");
+  });
+});
+
+describe("invoiceAmounts", () => {
+  it("adds tax at the rate on top of the subtotal", () => {
+    expect(invoiceAmounts([{ quantity: 2, unit_price: 50 }], 20)).toEqual({ subtotal: 100, tax: 20, total: 120 });
+  });
+});
+
+describe("paymentStatus", () => {
+  it("is partial when some but not all is paid", () => {
+    expect(paymentStatus(120, 0)).toBe("unpaid");
+    expect(paymentStatus(120, 60)).toBe("partial");
+    expect(paymentStatus(120, 120)).toBe("paid");
+  });
+});
+
+describe("rangeReport", () => {
+  it("only counts days inside the range and groups by category", () => {
+    const r = rangeReport(
+      [
+        { direction: "in", amount: 100, occurred_on: "2026-01-01", category: "Sales", method: "cash", provider: null },
+        { direction: "in", amount: 50, occurred_on: "2026-03-31", category: "Sales", method: "momo", provider: "mtn" },
+        { direction: "out", amount: 30, occurred_on: "2026-02-10", category: "Rent", method: "bank", provider: null },
+        { direction: "in", amount: 999, occurred_on: "2026-04-01", category: "Sales", method: "cash", provider: null },
+      ],
+      "2026-01-01",
+      "2026-03-31",
+    );
+    expect(r.profit).toBe(120);
+    expect(r.income).toEqual([{ key: "Sales", amount: 150 }]);
+    expect(r.byMethod.find((m) => m.key === "mtn")?.moneyIn).toBe(50);
   });
 });
