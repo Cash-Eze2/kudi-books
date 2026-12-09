@@ -46,6 +46,8 @@ function Transactions(): ReactNode {
       return;
     }
     await qc.invalidateQueries({ queryKey: ["transactions", business.id] });
+    await qc.invalidateQueries({ queryKey: ["invoices", business.id] });
+    await qc.invalidateQueries({ queryKey: ["invoice"] });
     toast.success("Deleted");
   }
 

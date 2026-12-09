@@ -6,6 +6,7 @@ import { Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useActiveBusiness } from "@/hooks/use-business";
+import { useCustomers } from "@/hooks/use-records";
 import { nextInvoiceNumber, useInvoices } from "@/hooks/use-invoices";
 import { invoiceTotal } from "@/lib/money";
 import { formatMoney } from "@/lib/countries";
@@ -35,6 +36,8 @@ function NewInvoice(): ReactNode {
   const { data: existing = [] } = useInvoices(business.id);
   const qc = useQueryClient();
   const navigate = useNavigate();
+  const { data: customers = [], isLoading: customersLoading } = useCustomers(business.id);
+  const [customerId, setCustomerId] = useState("");
   const [customer, setCustomer] = useState("");
   const [phone, setPhone] = useState("");
   const [due, setDue] = useState("");
@@ -61,6 +64,7 @@ function NewInvoice(): ReactNode {
         business_id: business.id,
         number: nextInvoiceNumber(existing),
         customer_name: customer.trim(),
+        customer_id: customerId === "" ? null : customerId,
         customer_phone: phone.trim() === "" ? null : phone.trim(),
         due_date: due === "" ? null : due,
         notes: notes.trim() === "" ? null : notes.trim(),
@@ -84,7 +88,8 @@ function NewInvoice(): ReactNode {
     );
     setSaving(false);
     if (itemsError !== null) {
-      toast.error("Could not save the items");
+      await supabase.from("invoices").delete().eq("id", inv.id);
+      toast.error("Could not save the items; please try again");
       return;
     }
     await qc.invalidateQueries({ queryKey: ["invoices", business.id] });
@@ -96,13 +101,23 @@ function NewInvoice(): ReactNode {
       <h1 className="font-display text-2xl font-bold">New invoice</h1>
       <div className="space-y-4 rounded-2xl border border-border bg-card p-4">
         <div className="space-y-1.5">
+          <Label htmlFor="inv-saved-customer">Saved customer</Label>
+          <select id="inv-saved-customer" disabled={customersLoading} value={customerId} onChange={(e) => {
+            const selected = customers.find((c) => c.id === e.target.value);
+            setCustomerId(e.target.value);
+            setCustomer(selected?.name ?? "");
+            setPhone(selected?.phone ?? "");
+          }} className="h-10 w-full rounded-md border border-input bg-card px-3 text-sm">
+            <option value="">New / one-off customer</option>
+            {customers.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+          </select>
           <Label htmlFor="inv-customer">Customer name</Label>
-          <Input id="inv-customer" required value={customer} onChange={(e) =>{  setCustomer(e.target.value); }} />
+          <Input id="inv-customer" required readOnly={customerId !== ""} value={customer} onChange={(e) =>{  setCustomer(e.target.value); }} />
         </div>
         <div className="grid grid-cols-2 gap-3">
           <div className="space-y-1.5">
             <Label htmlFor="inv-phone">WhatsApp number</Label>
-            <Input id="inv-phone" type="tel" value={phone} onChange={(e) =>{  setPhone(e.target.value); }} placeholder="024 123 4567" />
+            <Input id="inv-phone" type="tel" value={phone} onChange={(e) =>{  setPhone(e.target.value); }}  />
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="inv-due">Due date</Label>
@@ -114,7 +129,7 @@ function NewInvoice(): ReactNode {
       <div className="space-y-3 rounded-2xl border border-border bg-card p-4">
         <h2 className="font-display font-bold">Items</h2>
         {lines.map((l, idx) => (
-          <div key={l.key} className="grid grid-cols-[minmax(0,1fr)_4rem_6rem_auto] items-end gap-2">
+          <div key={l.key} className="grid grid-cols-[minmax(0,1fr)_4rem_5rem_auto] items-end gap-2">
             <div className="min-w-0 space-y-1">
               <Label htmlFor={`d-${l.key}`} className="text-xs">Item {idx + 1}</Label>
               <Input id={`d-${l.key}`} value={l.description} onChange={(e) =>{  update(l.key, { description: e.target.value }); }} placeholder="Description" />
@@ -127,9 +142,9 @@ function NewInvoice(): ReactNode {
               <Label htmlFor={`p-${l.key}`} className="text-xs">Price</Label>
               <Input id={`p-${l.key}`} inputMode="decimal" value={l.unit_price} onChange={(e) =>{  update(l.key, { unit_price: e.target.value }); }} placeholder="0.00" />
             </div>
-            <button type="button" aria-label={`Remove item ${idx + 1}`} disabled={lines.length === 1} onClick={() =>{  setLines((ls) => ls.filter((x) => x.key !== l.key)); }} className="p-2 text-muted-foreground disabled:opacity-30">
+            <Button variant="ghost" size="icon" type="button" aria-label={`Remove item ${idx + 1}`} disabled={lines.length === 1} onClick={() =>{  setLines((ls) => ls.filter((x) => x.key !== l.key)); }} className="p-2 text-muted-foreground disabled:opacity-30">
               <Trash2 className="size-4" />
-            </button>
+            </Button>
           </div>
         ))}
         <Button type="button" variant="outline" size="sm" onClick={() =>{  setLines((ls) => [...ls, { key: Date.now(), description: "", quantity: "1", unit_price: "" }]); }}>

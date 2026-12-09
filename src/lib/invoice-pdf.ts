@@ -1,6 +1,6 @@
 import type { Business } from "@/hooks/use-business";
 import type { InvoiceWithItems } from "@/hooks/use-invoices";
-import { invoiceTotal } from "@/lib/money";
+import { invoiceAmounts, outstandingBalance, paymentStatus, sumAmounts } from "@/lib/money";
 
 /**
  * Builds the invoice PDF in the browser and downloads it.
@@ -80,7 +80,12 @@ export async function downloadInvoicePdf(inv: InvoiceWithItems, business: Busine
   doc.setFont("helvetica", "bold");
   doc.setFontSize(13);
   doc.text("Total", 340, y + 4);
-  doc.text(fmt(invoiceTotal(items)), 537, y + 4, { align: "right" });
+  const { total } = invoiceAmounts(items, inv.tax_rate);
+  const paid = sumAmounts(inv.transactions);
+  doc.text(fmt(total), 537, y + 4, { align: "right" });
+
+  y += 24;
+  doc.text(`Paid: ${fmt(paid)}   Balance: ${fmt(outstandingBalance(total, paid))}`, 537, y, { align: "right" });
 
   if (inv.notes !== null) {
     y += 44;
@@ -91,6 +96,6 @@ export async function downloadInvoicePdf(inv: InvoiceWithItems, business: Busine
   }
   doc.setFontSize(9);
   doc.setTextColor(140, 140, 140);
-  doc.text(`Status: ${inv.status === "paid" ? "PAID" : "UNPAID"}  ·  Made with Sika Books`, 50, 800);
+  doc.text(`Status: ${paymentStatus(total, paid).toUpperCase()}  ·  Made with Sika Books`, 50, 800);
   doc.save(`${inv.number}.pdf`);
 }

@@ -120,8 +120,19 @@ export function rangeReport(txs: Array<RangeTx>, from: string, to: string): Rang
 export function toCsv(rows: Array<Array<string | number>>): string {
   return rows
     .map((r) => r.map((c) => {
-      const s = String(c);
-      return /[",\n]/u.test(s) ? `"${s.replaceAll('"', '""')}"` : s;
+      const raw = String(c);
+      const s = c === raw && /^[=+@\t\r-]/u.test(raw) ? `'${raw}` : raw;
+      return /[",\r\n]/u.test(s) ? `"${s.replaceAll('"', '""')}"` : s;
     }).join(","))
     .join("\n");
+}
+
+/**
+ * Remaining amount on one invoice, never a negative customer debt.
+ * @param total - invoice total
+ * @param paid - recorded income against the invoice
+ * @returns outstanding balance
+ */
+export function outstandingBalance(total: number, paid: number): number {
+  return Math.max(0, round2(total - paid));
 }

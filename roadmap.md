@@ -1,12 +1,12 @@
 # Roadmap
 
-## Done (v1)
-- Accounts with separate books per person/business
-- Money in/out tagged cash, MoMo (MTN, Telecel, AirtelTigo) or bank, with categories
-- Cedi invoices shared on WhatsApp or downloaded as PDF
-- Dashboard: money in, money out, profit this month
-- Phone-first layout
+## Current phase
+- [x] Saved customer selection and invoice history
+- [x] Partial invoice payments recorded as income atomically
+- [x] Period profit/loss, method breakdown and CSV export
+- [x] Navigation, tests and lint
+- [x] Clean source ZIP download
 
-## Open
-- Confirm what "all phases" means beyond v1 (waiting on Bless)
-- Signed-in walkthrough with a test user (after Bless approves)
+## Deferred beyond this phase
+- Receipt attachments, full tax filing, double-entry, payroll, teams, integrations, recurring invoices and multi-currency ledgers
+- Signed-in test-user walkthrough waits for Bless's approval; no test user will be created in this phase

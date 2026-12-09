@@ -4,14 +4,22 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useActiveBusiness } from "@/hooks/use-business";
-import { cn } from "@/lib/utils";
+import { toast } from "sonner";
 
 export type PaymentInput = { amount: number; method: string; provider: string | null; date: string };
 
-type Props = { defaultAmount: number; submitLabel: string; onSave: (p: PaymentInput) => Promise<void> };
+type Props = { maxAmount?: number; defaultAmount: number; submitLabel: string; onSave: (p: PaymentInput) => Promise<void> };
 
-/** Amount, method (cash / MoMo network / bank) and date for paying an invoice or bill. */
-export function PaymentForm({ defaultAmount, submitLabel, onSave }: Props): ReactNode {
+/**
+ * Amount, method and date for paying an invoice or bill.
+ * @param props - payment defaults, maximum and save handler
+ * @param props.defaultAmount - initial payment amount
+ * @param props.maxAmount - optional outstanding balance limit
+ * @param props.submitLabel - save button label
+ * @param props.onSave - persists the payment
+ * @returns payment form
+ */
+export function PaymentForm({ defaultAmount, maxAmount, submitLabel, onSave }: Props): ReactNode {
   const { country } = useActiveBusiness();
   const [amount, setAmount] = useState(defaultAmount > 0 ? String(defaultAmount) : "");
   const [method, setMethod] = useState("cash");
@@ -22,12 +30,18 @@ export function PaymentForm({ defaultAmount, submitLabel, onSave }: Props): Reac
   async function submit(e: SyntheticEvent): Promise<void> {
     e.preventDefault();
     const value = Number(amount);
-    if (!Number.isFinite(value) || value <= 0) {
+    if (!Number.isFinite(value) || value <= 0 || (maxAmount !== undefined && value > maxAmount)) {
+      toast.error("Enter a positive amount within the balance due");
       return;
     }
     setSaving(true);
-    await onSave({ amount: value, method, provider: method === "momo" ? provider : null, date });
-    setSaving(false);
+    try {
+      await onSave({ amount: value, method, provider: method === "momo" ? provider : null, date });
+    } catch {
+      toast.error("Could not save payment. Please try again.");
+    } finally {
+      setSaving(false);
+    }
   }
 
   return (
@@ -35,7 +49,7 @@ export function PaymentForm({ defaultAmount, submitLabel, onSave }: Props): Reac
       <div className="grid grid-cols-2 gap-3">
         <div className="space-y-1.5">
           <Label htmlFor="pay-amount">Amount ({country.currencySymbol})</Label>
-          <Input id="pay-amount" inputMode="decimal" required value={amount} onChange={(e) => { setAmount(e.target.value); }} />
+          <Input id="pay-amount" type="number" min="0.01" step="0.01" max={maxAmount} inputMode="decimal" required value={amount} onChange={(e) => { setAmount(e.target.value); }} />
         </div>
         <div className="space-y-1.5">
           <Label htmlFor="pay-date">Date</Label>
@@ -44,15 +58,16 @@ export function PaymentForm({ defaultAmount, submitLabel, onSave }: Props): Reac
       </div>
       <div className="grid grid-cols-3 gap-2">
         {["cash", "momo", "bank"].map((m) => (
-          <button
+          <Button
             key={m}
             type="button"
             aria-pressed={method === m}
             onClick={() => { setMethod(m); }}
-            className={cn("h-10 rounded-lg border text-sm font-semibold capitalize", method === m ? "border-primary bg-primary text-primary-foreground" : "border-border bg-card")}
+            variant={method === m ? "default" : "outline"}
+            className="h-10 capitalize"
           >
             {m === "momo" ? "MoMo" : m}
-          </button>
+          </Button>
         ))}
       </div>
       {method === "momo" ? (
@@ -60,7 +75,7 @@ export function PaymentForm({ defaultAmount, submitLabel, onSave }: Props): Reac
           {country.mobileMoney.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
         </select>
       ) : null}
-      <Button type="submit" className="h-11 w-full" disabled={saving}>{saving ? "Saving…" : submitLabel}</Button>
+      <Button type="submit" className="h-11 w-full" disabled={saving || (method === "momo" && provider === "")}>{saving ? "Saving…" : submitLabel}</Button>
     </form>
   );
 }

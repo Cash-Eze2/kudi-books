@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 import { Plus } from "lucide-react";
 import { useActiveBusiness } from "@/hooks/use-business";
 import { useInvoices } from "@/hooks/use-invoices";
-import { invoiceTotal } from "@/lib/money";
+import { invoiceAmounts, outstandingBalance, paymentStatus, sumAmounts } from "@/lib/money";
 import { formatMoney } from "@/lib/countries";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -49,8 +49,9 @@ function Invoices(): ReactNode {
                     <p className="text-xs text-muted-foreground">{inv.number} · {inv.issue_date}</p>
                   </div>
                   <div className="text-right">
-                    <p className="font-semibold tabular-nums">{formatMoney(invoiceTotal(inv.invoice_items), inv.currency, country.locale)}</p>
-                    <Badge variant={inv.status === "paid" ? "default" : "secondary"}>{inv.status === "paid" ? "Paid" : "Unpaid"}</Badge>
+                    <p className="font-semibold tabular-nums">{formatMoney(invoiceAmounts(inv.invoice_items, inv.tax_rate).total, inv.currency, country.locale)}</p>
+                    <p className="text-xs text-muted-foreground">Due {formatMoney(outstandingBalance(invoiceAmounts(inv.invoice_items, inv.tax_rate).total, sumAmounts(inv.transactions)), inv.currency, country.locale)}</p>
+                    <Badge variant={paymentStatus(invoiceAmounts(inv.invoice_items, inv.tax_rate).total, sumAmounts(inv.transactions)) === "paid" ? "default" : "secondary"}>{paymentStatus(invoiceAmounts(inv.invoice_items, inv.tax_rate).total, sumAmounts(inv.transactions)) === "paid" ? "Paid" : sumAmounts(inv.transactions) > 0 ? "Part paid" : "Unpaid"}</Badge>
                   </div>
                 </Link>
               </li>

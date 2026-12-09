@@ -1,8 +1,9 @@
 import { createFileRoute, Link, Outlet, redirect } from "@tanstack/react-router";
 import type { ReactNode } from "react";
-import { BookOpen, FileText, LayoutDashboard, Settings } from "lucide-react";
+import { BookOpen, FileText, LayoutDashboard, Settings, Users, Package, Receipt, ChartNoAxesCombined } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { BusinessProvider, useBusiness } from "@/hooks/use-business";
+import { Button } from "@/components/ui/button";
 import { BusinessForm } from "@/components/app/business-form";
 
 export const Route = createFileRoute("/_authenticated")({
@@ -29,7 +30,14 @@ const NAV = [
   { to: "/transactions", label: "Money", icon: BookOpen },
   { to: "/invoices", label: "Invoices", icon: FileText },
   { to: "/settings", label: "Settings", icon: Settings },
-] as const;
+] satisfies Array<{ to: "/dashboard" | "/transactions" | "/invoices" | "/settings"; label: string; icon: typeof BookOpen }>;
+
+const EXTRA_NAV = [
+  { to: "/customers", label: "Customers", icon: Users },
+  { to: "/products", label: "Products", icon: Package },
+  { to: "/bills", label: "Bills", icon: Receipt },
+  { to: "/reports", label: "Reports", icon: ChartNoAxesCombined },
+] satisfies Array<{ to: "/customers" | "/products" | "/bills" | "/reports"; label: string; icon: typeof BookOpen }>;
 
 function Shell(): ReactNode {
   const { business, isLoading } = useBusiness();
@@ -56,7 +64,7 @@ function Shell(): ReactNode {
       <aside className="fixed inset-y-0 left-0 hidden w-56 flex-col border-r border-border bg-card p-4 md:flex">
         <p className="px-3 py-2 font-display text-xl font-bold text-primary">Sika Books</p>
         <nav className="mt-6 space-y-1">
-          {NAV.map((n) => (
+          {[...NAV, ...EXTRA_NAV].map((n) => (
             <Link
               key={n.to}
               to={n.to}
@@ -70,6 +78,9 @@ function Shell(): ReactNode {
         </nav>
       </aside>
       <main className="mx-auto max-w-3xl px-4 py-5 md:px-8 md:py-8">
+        <nav aria-label="More books pages" className="mb-5 flex gap-2 overflow-x-auto border-b border-border pb-3 md:hidden">
+          {EXTRA_NAV.map((n) => <Button asChild variant="ghost" size="sm" key={n.to}><Link to={n.to} activeProps={{ className: "bg-secondary" }}><n.icon className="size-4" />{n.label}</Link></Button>)}
+        </nav>
         <Outlet />
       </main>
       <nav className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-4 border-t border-border bg-card pb-[env(safe-area-inset-bottom)] md:hidden">

@@ -352,6 +352,16 @@ export type Database = {
     }
     Functions: {
       owns_business: { Args: { _bid: string }; Returns: boolean }
+      record_invoice_payment: {
+        Args: {
+          p_amount: number
+          p_date: string
+          p_invoice_id: string
+          p_method: string
+          p_provider: string
+        }
+        Returns: string
+      }
     }
     Enums: {
       [_ in never]: never

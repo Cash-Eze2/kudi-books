@@ -1,5 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useState } from 'react';
+import { useState } from "react";
 import type { ReactNode } from 'react';
 import { useQueryClient } from "@tanstack/react-query";
 import { ArrowLeft, Download, MessageCircle } from "lucide-react";
@@ -7,10 +7,12 @@ import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useActiveBusiness } from "@/hooks/use-business";
 import { useInvoice } from "@/hooks/use-invoices";
-import { invoiceTotal } from "@/lib/money";
+import { invoiceAmounts, outstandingBalance, paymentStatus, sumAmounts } from "@/lib/money";
 import { formatMoney, toWhatsAppNumber } from "@/lib/countries";
 import { downloadInvoicePdf } from "@/lib/invoice-pdf";
 import { Button } from "@/components/ui/button";
+import { PaymentForm } from "@/components/app/payment-form";
+import type { PaymentInput } from "@/components/app/payment-form";
 import { Badge } from "@/components/ui/badge";
 
 export const Route = createFileRoute("/_authenticated/invoices/$id")({
@@ -33,7 +35,7 @@ function InvoiceDetail(): ReactNode {
   const { business, country } = useActiveBusiness();
   const { data: inv, isLoading } = useInvoice(id);
   const qc = useQueryClient();
-  const [busy, setBusy] = useState(false);
+  const [paymentOpen, setPaymentOpen] = useState(false);
 
   if (isLoading) {
     return <p className="py-10 text-center text-muted-foreground">Loading…</p>;
@@ -49,7 +51,10 @@ function InvoiceDetail(): ReactNode {
 
   const invoice = inv;
   const items = invoice.invoice_items.toSorted((a, b) => a.position - b.position);
-  const total = invoiceTotal(items);
+  const { subtotal, tax, total } = invoiceAmounts(items, invoice.tax_rate);
+  const paid = sumAmounts(invoice.transactions);
+  const balance = outstandingBalance(total, paid);
+  const status = paymentStatus(total, paid);
   const fmt = (n: number): string => formatMoney(n, invoice.currency, country.locale);
 
   function shareWhatsApp(): void {
@@ -60,6 +65,8 @@ function InvoiceDetail(): ReactNode {
       ...items.map((i) => `• ${i.description} × ${i.quantity} = ${fmt(i.quantity * i.unit_price)}`),
       "",
       `Total: ${fmt(total)}`,
+      `Paid: ${fmt(paid)}`,
+      `Balance due: ${fmt(balance)}`,
       ...(invoice.due_date === null ? [] : [`Due: ${invoice.due_date}`]),
       ...(invoice.notes === null ? [] : ["", invoice.notes]),
       "",
@@ -70,17 +77,25 @@ function InvoiceDetail(): ReactNode {
     window.open(`https://wa.me/${phone}?text=${text}`, "_blank", "noopener");
   }
 
-  async function toggleStatus(): Promise<void> {
-    setBusy(true);
-    const next = invoice.status === "paid" ? "unpaid" : "paid";
-    const { error } = await supabase.from("invoices").update({ status: next }).eq("id", invoice.id);
-    setBusy(false);
+  async function recordPayment(payment: PaymentInput): Promise<void> {
+    const { error } = await supabase.rpc("record_invoice_payment", {
+      p_invoice_id: invoice.id,
+      p_amount: payment.amount,
+      p_method: payment.method,
+      p_provider: payment.provider ?? "",
+      p_date: payment.date,
+    });
     if (error !== null) {
-      toast.error("Could not update");
+      toast.error(error.message);
       return;
     }
-    await qc.invalidateQueries({ queryKey: ["invoice", invoice.id] });
-    await qc.invalidateQueries({ queryKey: ["invoices", business.id] });
+    setPaymentOpen(false);
+    await Promise.all([
+      qc.invalidateQueries({ queryKey: ["invoice", invoice.id] }),
+      qc.invalidateQueries({ queryKey: ["invoices", business.id] }),
+      qc.invalidateQueries({ queryKey: ["transactions", business.id] }),
+    ]);
+    toast.success("Payment recorded as money in");
   }
 
   return (
@@ -94,7 +109,7 @@ function InvoiceDetail(): ReactNode {
             <p className="font-display text-lg font-bold text-primary">{business.name}</p>
             <p className="text-xs text-muted-foreground">{invoice.number} · {invoice.issue_date}</p>
           </div>
-          <Badge variant={invoice.status === "paid" ? "default" : "secondary"}>{invoice.status === "paid" ? "Paid" : "Unpaid"}</Badge>
+          <Badge variant={status === "paid" ? "default" : "secondary"}>{status === "paid" ? "Paid" : status === "partial" ? "Part paid" : "Unpaid"}</Badge>
         </div>
         <div className="mt-5">
           <p className="text-xs text-muted-foreground">Bill to</p>
@@ -109,10 +124,12 @@ function InvoiceDetail(): ReactNode {
             </li>
           ))}
         </ul>
+        {tax > 0 ? <div className="mt-3 space-y-1 text-sm"><p>Subtotal: {fmt(subtotal)}</p><p>Tax ({invoice.tax_rate}%): {fmt(tax)}</p></div> : null}
         <div className="mt-3 flex items-center justify-between">
           <span className="font-medium">Total</span>
           <span className="font-display text-2xl font-bold tabular-nums">{fmt(total)}</span>
         </div>
+        <div className="mt-3 flex flex-wrap justify-between gap-2 text-sm"><span>Paid: {fmt(paid)}</span><strong>Balance due: {fmt(balance)}</strong></div>
         {invoice.due_date === null ? null : <p className="mt-2 text-sm text-muted-foreground">Due {invoice.due_date}</p>}
         {invoice.notes === null ? null : <p className="mt-3 whitespace-pre-wrap text-sm">{invoice.notes}</p>}
       </article>
@@ -124,9 +141,25 @@ function InvoiceDetail(): ReactNode {
           <Download className="size-5" /> PDF
         </Button>
       </div>
-      <Button variant="secondary" className="h-12 w-full" disabled={busy} onClick={() => void toggleStatus()}>
-        {invoice.status === "paid" ? "Mark as unpaid" : "Mark as paid"}
-      </Button>
+      {balance > 0 ? (
+        <section className="space-y-3 border-t border-border pt-4">
+          <Button variant="secondary" className="h-12 w-full" onClick={() => { setPaymentOpen((open) => !open); }}>Record payment</Button>
+          {paymentOpen ? <PaymentForm key={balance} defaultAmount={balance} maxAmount={balance} submitLabel="Save payment" onSave={recordPayment} /> : null}
+        </section>
+      ) : null}
+      <section className="space-y-3">
+        <h2 className="font-display text-lg font-bold">Payment history</h2>
+        {invoice.transactions.length === 0 ? <p className="text-sm text-muted-foreground">No payments recorded.</p> : (
+          <ul className="divide-y divide-border">
+            {invoice.transactions.toSorted((a, b) => b.occurred_on.localeCompare(a.occurred_on)).map((p) => (
+              <li key={p.id} className="flex flex-wrap justify-between gap-2 py-3 text-sm">
+                <span>{p.occurred_on} · {country.mobileMoney.find((m) => m.id === p.provider)?.name ?? p.method}</span>
+                <strong>{fmt(p.amount)}</strong>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
     </div>
   );
 }

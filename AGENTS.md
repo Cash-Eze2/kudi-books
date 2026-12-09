@@ -61,3 +61,6 @@ them unused.
 - Data access is browser Supabase client under RLS via `owns_business()`; signed-in pages live under `src/routes/_authenticated/`. Why: simple CRUD, RLS is the security boundary.
 - Money math (`src/lib/money.ts`) is pure and unit-tested. Why: profit figures must be right.
 - Invoice PDFs are built client-side with jsPDF (dynamic import), amounts printed with the currency code. Why: built-in PDF fonts lack the cedi sign.
+
+- Invoice payments use a row-locked database RPC and a transaction status trigger; never toggle paid status alone. Why: income and payment balances must agree, including deletion and simultaneous payments.
+- Transaction reads paginate the entire business ledger. Why: period reports must not silently omit older rows.

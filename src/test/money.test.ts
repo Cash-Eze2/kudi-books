@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { invoiceAmounts, invoiceTotal, monthSummary, paymentStatus, rangeReport } from "@/lib/money";
+import { invoiceAmounts, invoiceTotal, monthSummary, outstandingBalance, paymentStatus, rangeReport, toCsv } from "@/lib/money";
 import { toWhatsAppNumber } from "@/lib/countries";
 
 describe("monthSummary", () => {
@@ -35,10 +35,32 @@ describe("invoiceAmounts", () => {
 });
 
 describe("paymentStatus", () => {
+  it("counts two half payments as income and clears the balance", () => {
+    const payments = [
+      { direction: "in", amount: 60, occurred_on: "2026-12-09", category: "Sales", method: "momo", provider: "mtn" },
+      { direction: "in", amount: 60, occurred_on: "2026-12-10", category: "Sales", method: "cash", provider: null },
+    ];
+    expect(outstandingBalance(120, payments[0]?.amount ?? 0)).toBe(60);
+    expect(monthSummary(payments, "2026-12").moneyIn).toBe(120);
+    expect(outstandingBalance(120, 120)).toBe(0);
+    expect(paymentStatus(120, 120)).toBe("paid");
+  });
+  it("does not offset another invoice's debt with an overpayment", () => {
+    expect(outstandingBalance(100, 120) + outstandingBalance(100, 0)).toBe(100);
+  });
   it("is partial when some but not all is paid", () => {
     expect(paymentStatus(120, 0)).toBe("unpaid");
     expect(paymentStatus(120, 60)).toBe("partial");
     expect(paymentStatus(120, 120)).toBe("paid");
+  });
+});
+
+describe("CSV", () => {
+  it("keeps notes from becoming spreadsheet formulas without changing numeric amounts", () => {
+    expect(toCsv([["=1+1", -50, "-A note"]])).toBe("'=1+1,-50,'-A note");
+  });
+  it("escapes commas and quotes in exported data", () => {
+    expect(toCsv([["Customer, Inc", 'A "receipt"', 60]])).toBe('"Customer, Inc","A ""receipt""",60');
   });
 });
 

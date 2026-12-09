@@ -1,4 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { useState } from "react";
 import type { ReactNode, SyntheticEvent } from "react";
 import { useQueryClient } from "@tanstack/react-query";
@@ -7,7 +7,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useActiveBusiness } from "@/hooks/use-business";
 import { useCustomers } from "@/hooks/use-records";
 import { useInvoices } from "@/hooks/use-invoices";
-import { invoiceAmounts, round2, sumAmounts } from "@/lib/money";
+import { invoiceAmounts, outstandingBalance, round2, sumAmounts } from "@/lib/money";
 import { formatMoney } from "@/lib/countries";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -27,20 +27,23 @@ export const Route = createFileRoute("/_authenticated/customers")({
   component: Customers,
 });
 
+type CustomerBalance = { owed: number; count: number };
+
 function Customers(): ReactNode {
   const { business, country } = useActiveBusiness();
   const { data: customers = [] } = useCustomers(business.id);
   const { data: invoices = [] } = useInvoices(business.id);
   const qc = useQueryClient();
+  const [expanded, setExpanded] = useState<string | null>(null);
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
   const [email, setEmail] = useState("");
 
-  function owed(id: string, cname: string): { owed: number; count: number } {
+  function owed(id: string, cname: string): CustomerBalance {
     const mine = invoices.filter((i) => i.customer_id === id || (i.customer_id === null && i.customer_name === cname));
     let total = 0;
     for (const i of mine) {
-      total += invoiceAmounts(i.invoice_items, i.tax_rate).total - sumAmounts(i.transactions);
+      total += outstandingBalance(invoiceAmounts(i.invoice_items, i.tax_rate).total, sumAmounts(i.transactions));
     }
     return { owed: round2(Math.max(total, 0)), count: mine.length };
   }
@@ -105,8 +108,15 @@ function Customers(): ReactNode {
                 <p className={o.owed > 0 ? "font-semibold text-destructive tabular-nums" : "text-sm text-muted-foreground"}>
                   {o.owed > 0 ? `Owes ${formatMoney(o.owed, business.currency, country.locale)}` : "Nothing owed"}
                 </p>
-                <button type="button" className="text-xs text-muted-foreground underline" onClick={() => void remove(c.id)}>Delete</button>
+                <Button variant="ghost" size="sm" type="button" onClick={() => void remove(c.id)}>Delete</Button>
               </div>
+              <Button variant="outline" size="sm" className="col-span-2" aria-expanded={expanded === c.id} onClick={() => { setExpanded(expanded === c.id ? null : c.id); }}>Invoice history</Button>
+              {expanded === c.id ? <ul className="col-span-2 divide-y divide-border">
+                {invoices.filter((i) => i.customer_id === c.id || (i.customer_id === null && i.customer_name === c.name)).map((i) => <li key={i.id}>
+                  <Link to="/invoices/$id" params={{ id: i.id }} className="flex flex-wrap justify-between gap-2 py-3 text-sm text-primary"><span>{i.number} · {i.issue_date}</span><span>Due {formatMoney(outstandingBalance(invoiceAmounts(i.invoice_items, i.tax_rate).total, sumAmounts(i.transactions)), i.currency, country.locale)}</span></Link>
+                </li>)}
+                {o.count === 0 ? <li className="py-3 text-sm text-muted-foreground">No invoices yet.</li> : null}
+              </ul> : null}
             </li>
           );
         })}
