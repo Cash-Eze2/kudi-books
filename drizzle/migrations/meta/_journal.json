@@ -22,6 +22,13 @@
       "when": 1796778557995,
       "tag": "0002_atomic_invoice_payments",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1796916131526,
+      "tag": "0003_allow_partial_invoice_status",
+      "breakpoints": true
     }
   ]
 }
